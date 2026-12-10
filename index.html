@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="hu">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Űrlénygenetika | Öröklődésszimulátor</title>
+<style>
+:root{color-scheme:dark;--bg:#111526;--panel:#1b2239;--line:#3a4664;--text:#f7f8ff;--muted:#c0c9df;--accent:#bcf5cf}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top right,#32305b,transparent 55%),var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}
+main{width:min(1060px,94%);margin:40px auto 70px}header{margin-bottom:26px}h1{font-size:clamp(2rem,6vw,4rem);line-height:1;letter-spacing:-.05em;margin:.2em 0}h2,h3,p{margin:0 0 .65em}header p,.note{color:var(--muted)}section,.parent{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:clamp(14px,3vw,26px);margin-bottom:16px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}.parents{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:16px}.parent{background:#151b30;margin:0}.parent label{display:block;margin:10px 0}
+button,select,input{font:inherit;color:inherit;background:#252e49;border:1px solid #637394;border-radius:9px;padding:8px 11px}button{cursor:pointer;font-weight:650}button[aria-pressed=true],.primary{background:var(--accent);color:#152737;border-color:var(--accent)}button:disabled{opacity:.5;cursor:default}select{max-width:100%}.parent select{display:block;width:100%;margin-top:4px}input[type=number]{width:6.5rem}:focus-visible{outline:3px solid #f4c9ff;outline-offset:3px}
+fieldset{border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:10px 14px}legend{font-weight:650}.estimate{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:6px 0}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;margin:12px 0 20px}th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin:12px 0}.grid{max-height:350px;overflow:auto}.tile{text-align:center;background:#131a2d;border-radius:10px;padding:4px;font-size:.75rem}.status{color:#ffd2a9;margin-top:8px}.status:empty{display:none}summary{cursor:pointer;margin:12px 0}
+.alien{--skin:#a78af6;--ink:#463173;position:relative;width:76px;height:93px;margin:6px auto 5px}
+.alien span{position:absolute;display:block}
+.body{z-index:2;inset:23px 10px 11px;background:var(--skin);border:2px solid var(--ink);border-radius:49% 49% 39% 39% / 62% 62% 34% 34%;box-shadow:inset -5px -5px #34234f26}
+.red{--skin:#fa6679;--ink:#73283d}.white{--skin:#fff8ee;--ink:#615677}.pink{--skin:#f5a6cb;--ink:#773d62}.dots{--skin:#fa6679;--ink:#73283d}
+.dots .body{background:radial-gradient(circle at 5px 5px,#fff8ee 0 2.8px,transparent 3px) 0 0/14px 14px,var(--skin)}
+.alien .belly{inset:29px 11px 6px;border-radius:48%;background:#fff5}
+.dots .belly{background:transparent}
+.alien .face{top:9px;left:0;right:0;display:flex;justify-content:center;gap:3px}
+.alien .eye{position:relative;width:17px;height:19px;border-radius:50%;background:#fff;border:1.5px solid var(--ink)}
+.one-eye .eye{width:24px;height:23px}
+.eye:after{content:'';position:absolute;inset:3px 3px auto auto;width:8px;height:10px;border-radius:50%;background:radial-gradient(circle at 34% 28%,white 0 1.4px,transparent 1.7px),#25203d}
+.alien .mouth{bottom:11px;left:50%;width:9px;height:5px;border-bottom:2px solid var(--ink);border-radius:50%;transform:translateX(-50%)}
+.arm{top:52px;width:15px;height:20px;border:3px solid var(--ink);border-bottom-color:transparent;border-radius:70% 40% 40% 60%;left:3px;transform:rotate(25deg)}
+.arm.right{left:auto;right:3px;transform:scaleX(-1) rotate(25deg)}
+.foot{bottom:4px;left:19px;height:13px;width:11px;border:2px solid var(--ink);border-radius:50% 45% 45% 40%;background:var(--skin);transform:rotate(24deg)}
+.foot.right{left:auto;right:19px;transform:rotate(-24deg)}
+.antenna{height:25px;width:3px;top:3px;background:var(--ink);transform:rotate(17deg);left:51%}
+.antenna:before{content:'';position:absolute;top:-2px;left:-4px;width:11px;height:11px;border:2px solid var(--ink);border-radius:50%;background:var(--skin)}
+.portrait .alien{transform:scale(1.35);margin:18px auto 23px}
+[hidden]{display:none!important}
+</style>
+<main>
+<header><h1>Űrlénygenetika</h1><p>Állítsd be a szülőket, jósolj, majd vizsgáld meg az utódokat!</p></header>
+<section><h2>Hány tulajdonság öröklődését vizsgálod?</h2><div class="row" id="count"></div><div id="traits"></div></section>
+<section id="setup" hidden></section>
+<section id="predict" hidden></section>
+<section id="results" hidden></section>
+</main>
+<script>
+'use strict';
+const traits = [
+  {name:'Testszín', gene:'A', modes:{
+    dominant:['Piros','Piros','Fehér'],
+    intermediate:['Piros','Rózsaszín','Fehér'],
+    codominant:['Piros','Piros alapon fehér pöttyös','Fehér']
+  }},
+  {name:'Szemek száma', gene:'S', modes:{dominant:['Két szem','Két szem','Egy szem']}},
+  {name:'Csápok megléte', gene:'C', modes:{dominant:['Van csáp','Van csáp','Nincs csáp']}}
+];
+const modeNames = {dominant:'Domináns–recesszív', intermediate:'Intermedier', codominant:'Kodomináns'};
+const genotypeNames = ['Homozigóta','Heterozigóta','Homozigóta'];
+const $ = id => document.getElementById(id);
+let count = 0;
+let selected = [];
+let mode = 'dominant';
+const parents = [[1,1,1],[1,1,1]];
+let prediction;
+let offspring = [];
+let revealed = false;
+let sampleSize = 10;
+
+function phenotype(trait, genotype) {
+  return traits[trait].modes[trait === 0 ? mode : 'dominant'][genotype];
+}
+
+function genotypeLabel(trait, genotype) {
+  const gene = traits[trait].gene;
+  if (trait === 0 && mode !== 'dominant') {
+    return ['AᴾAᴾ','AᴾAᶠ','AᶠAᶠ'][genotype];
+  }
+  return [gene + gene, gene + gene.toLowerCase(), gene.toLowerCase().repeat(2)][genotype];
+}
+
+function alien(genotypes) {
+  const colors = {'Piros':'red','Fehér':'white','Rózsaszín':'pink','Piros alapon fehér pöttyös':'dots'};
+  const color = colors[phenotype(0, genotypes[0])] || '';
+  const eyes = genotypes[1] === 2 ? 1 : 2;
+  const antenna = genotypes[2] !== null && genotypes[2] !== 2;
+  return '<div class="alien '+color+(eyes === 1 ? ' one-eye' : '')+'" aria-hidden="true">'+
+    (antenna ? '<span class="antenna"></span>' : '')+
+    '<span class="arm"></span><span class="arm right"></span><span class="foot"></span><span class="foot right"></span>'+
+    '<span class="body"><span class="belly"></span><span class="face">'+
+    '<span class="eye"></span>'.repeat(eyes)+'</span><span class="mouth"></span></span></div>';
+}
+
+function activeGenotypes(genotypes) {
+  return genotypes.map((value, trait) => selected.includes(trait) ? value : null);
+}
+
+function renderSelection() {
+  $('count').innerHTML = [1,2,3].map(n =>
+    '<button data-count="'+n+'" aria-pressed="'+(count === n)+'">'+n+' tulajdonság</button>').join('');
+  $('traits').innerHTML = count ? '<p class="note" style="margin-top:12px">Kijelölve: '+selected.length+' / '+count+'</p><div class="row">'+
+    traits.map((trait,i) => '<button data-trait="'+i+'" aria-pressed="'+selected.includes(i)+'" '+
+      (count === 3 || (!selected.includes(i) && selected.length === count) ? 'disabled' : '')+'>'+trait.name+'</button>').join('')+'</div>' : '';
+  renderSetup();
+}
+
+function renderSetup() {
+  const ready = count > 0 && selected.length === count;
+  $('setup').hidden = !ready;
+  if (ready) {
+    $('setup').innerHTML = '<h2>A szülők beállítása</h2>'+
+      (selected.includes(0) ? '<label>Testszín öröklésmenete <select id="mode">'+
+        Object.entries(modeNames).map(([key,label]) => '<option value="'+key+'" '+(key === mode ? 'selected' : '')+'>'+label+'</option>').join('')+
+        '</select></label>' : '')+
+      (selected.some(i => i !== 0) ? '<p class="note">'+selected.filter(i => i !== 0).map(i => traits[i].name).join(' és ')+
+        ' · domináns–recesszív</p>' : '')+
+      '<div class="parents">'+parents.map((genotypes,parent) => '<div class="parent"><h3>'+(parent+1)+'. szülő</h3>'+
+        '<div class="portrait" id="portrait'+parent+'">'+alien(activeGenotypes(genotypes))+'</div>'+
+        selected.map(i => '<label>'+traits[i].name+'<select data-parent="'+parent+'" data-gene="'+i+'">'+
+          [0,1,2].map(g => '<option value="'+g+'" '+(genotypes[i] === g ? 'selected' : '')+'>'+
+            phenotype(i,g)+' · '+genotypeLabel(i,g)+' ('+genotypeNames[g]+')</option>').join('')+'</select></label>').join('')+
+        '</div>').join('')+'</div>';
+  }
+  resetPrediction();
+}
+
+function categories(trait) {
+  return [...new Set([0,1,2].map(g => phenotype(trait,g)))];
+}
+
+function resetPrediction() {
+  prediction = null;
+  offspring = [];
+  revealed = false;
+  $('results').hidden = true;
+  $('results').innerHTML = '';
+  $('predict').hidden = $('setup').hidden;
+  if ($('predict').hidden) return;
+  $('predict').innerHTML = '<h2>Jósolj a keresztezés előtt!</h2><p class="note">Tulajdonságonként összesen 100%-ot adj meg. A 0% is választható.</p>'+
+    '<label>Utódok száma <select id="sample"><option value="10">10</option><option value="100">100</option></select></label>'+
+    '<form id="forecast">'+selected.map(i => '<fieldset><legend>'+traits[i].name+'</legend>'+
+      categories(i).map((label,index) => '<label class="estimate"><span>'+label+'</span><span><input aria-label="'+
+        label+' százalékban" name="p'+i+'-'+index+'" type="number" min="0" max="100" step="1" required> %</span></label>').join('')+
+      '</fieldset>').join('')+
+    '<button class="primary" type="submit">Jóslat rögzítése és keresztezés</button>'+
+    '<p class="status" id="status" role="status"></p></form>';
+  $('sample').value = sampleSize;
+}
+
+function allele(genotype, random = Math.random) {
+  return genotype === 1 ? Number(random() >= .5) : genotype / 2;
+}
+
+function theory(trait) {
+  const choices = genotype => genotype === 1 ? [0,1] : [genotype / 2];
+  const left = choices(parents[0][trait]);
+  const right = choices(parents[1][trait]);
+  const frequencies = new Map(categories(trait).map(label => [label,0]));
+  for (const a of left) for (const b of right) {
+    const label = phenotype(trait,a+b);
+    frequencies.set(label,frequencies.get(label)+100/(left.length*right.length));
+  }
+  return frequencies;
+}
+
+function simulate() {
+  if (!prediction) return;
+  offspring = Array.from({length:sampleSize}, () =>
+    traits.map((_,i) => selected.includes(i) ? allele(parents[0][i])+allele(parents[1][i]) : null));
+  renderResults();
+  $('results-title').focus();
+}
+
+function renderResults() {
+  $('results').hidden = false;
+  const combinations = new Map();
+  for (const genotypes of offspring) {
+    const label = selected.map(i => phenotype(i,genotypes[i])).join(' · ');
+    combinations.set(label,(combinations.get(label) || 0)+1);
+  }
+  $('results').innerHTML = '<h2 id="results-title" tabindex="-1">A keresztezés eredménye</h2><p>'+offspring.length+' utód</p>'+
+    '<div class="row"><button id="rerun">Új futtatás</button><button id="reveal" class="primary" aria-expanded="'+revealed+'">'+
+    (revealed ? 'Elméleti arány elrejtése' : 'Elméleti arány felfedése')+'</button></div>'+
+    '<div class="grid" aria-label="Utódok" tabindex="0">'+
+      offspring.map(g => '<div class="tile">'+alien(g)+selected.map(i => '<div>'+phenotype(i,g[i])+' · '+genotypeLabel(i,g[i])+'</div>').join('')+'</div>').join('')+
+    '</div>'+
+    selected.map(i => {
+      const expected = revealed ? theory(i) : null;
+      return '<div class="scroll"><table><caption>'+traits[i].name+'</caption><thead><tr><th>Fenotípus</th><th>Jóslat</th><th>Kapott eredmény</th>'+
+        (revealed ? '<th>Elméleti arány</th>' : '')+'</tr></thead><tbody>'+
+        categories(i).map((label,index) => {
+          const observed = offspring.filter(g => phenotype(i,g[i]) === label).length;
+          return '<tr><th scope="row">'+label+'</th><td>'+prediction[i][index]+'%</td><td>'+observed+' / '+offspring.length+
+            ' ('+100*observed/offspring.length+'%)</td>'+(revealed ? '<td>'+expected.get(label)+'%</td>' : '')+'</tr>';
+        }).join('')+'</tbody></table></div>';
+    }).join('')+
+    (selected.length > 1 ? '<details><summary>Kapott fenotípus-kombinációk</summary><div class="scroll"><table><thead><tr><th>Fenotípus</th><th>Darabszám</th><th>Gyakoriság</th></tr></thead><tbody>'+
+      [...combinations].map(([label,n]) => '<tr><th scope="row">'+label+'</th><td>'+n+'</td><td>'+100*n/offspring.length+'%</td></tr>').join('')+
+      '</tbody></table></div></details><p class="note">A modellben a vizsgált gének egymástól függetlenül öröklődnek.</p>' : '');
+}
+
+document.addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  if (button.dataset.count) {
+    const next = Number(button.dataset.count);
+    if (next === count) return;
+    count = next;
+    selected = count === 3 ? [0,1,2] : [];
+    renderSelection();
+    $('count').querySelector('[aria-pressed=true]').focus();
+  } else if (button.dataset.trait) {
+    const trait = Number(button.dataset.trait);
+    selected = selected.includes(trait) ? selected.filter(i => i !== trait) : [...selected,trait].sort();
+    renderSelection();
+    $('traits').querySelector('[data-trait="'+trait+'"]').focus();
+  } else if (button.id === 'rerun') {
+    simulate();
+  } else if (button.id === 'reveal') {
+    revealed = !revealed;
+    renderResults();
+    $('reveal').focus();
+  }
+});
+
+document.addEventListener('change', event => {
+  const field = event.target;
+  if (field.id === 'mode') {
+    mode = field.value;
+    renderSetup();
+    $('mode').focus();
+  } else if (field.dataset.parent) {
+    const parent = Number(field.dataset.parent);
+    parents[parent][Number(field.dataset.gene)] = Number(field.value);
+    $('portrait'+parent).innerHTML = alien(activeGenotypes(parents[parent]));
+    resetPrediction();
+  } else if (field.id === 'sample') {
+    sampleSize = Number(field.value);
+  }
+});
+
+document.addEventListener('submit', event => {
+  if (event.target.id !== 'forecast') return;
+  event.preventDefault();
+  if (prediction) return;
+  const form = event.target;
+  const values = {};
+  for (const trait of selected) {
+    values[trait] = categories(trait).map((_,index) => form.elements['p'+trait+'-'+index].valueAsNumber);
+    if (values[trait].reduce((sum,value) => sum+value,0) !== 100) {
+      $('status').textContent = traits[trait].name+' — a százalékok összege legyen 100%.';
+      form.elements['p'+trait+'-0'].focus();
+      return;
+    }
+  }
+  prediction = values;
+  form.querySelectorAll('input').forEach(input => {input.readOnly = true;});
+  form.querySelector('[type=submit]').disabled = true;
+  $('status').textContent = 'A jóslat rögzítve.';
+  simulate();
+});
+
+renderSelection();
+</script>
+</html>
